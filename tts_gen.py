@@ -3,6 +3,9 @@ import requests
 # ElevenLabs 다큐/스토리텔링에 잘 어울리는 기본 다국어 지원 보이스 후보
 VOICE_PRESETS = {
     "Brian (차분·묵직한 남성 다큐 톤)": "nPczCjzI2devNBz1zQrb",
+    "Adam (젊고 묵직한 유튜브 중저음)": "pNInz6obpgDQGcFmaJgB",
+    "Chris (젊고 차분·편안한 남성 톤)": "iP95p4xoKVk53GoZ742B",
+    "Eric (신뢰감 있는 젊은 해설 톤)": "cjVigY5qzO86Huf0OWal",
     "Daniel (신뢰감 있는 남성 해설 톤)": "onwK4e9ZLuTAKqWW03F9",
     "Sarah (차분하고 또렷한 여성 톤)": "EXAVITQu4vr4xnSDxMaL",
     "Liam (자연스러운 젊은 남성 톤)": "TX3LPaxmHKxFdv7VOQHJ",
