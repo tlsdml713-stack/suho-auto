@@ -36,9 +36,9 @@ def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> 
         http_options=types.HttpOptions(api_version="v1beta"),
     )
     styled_prompt = (
-        f"Generate a 16:9 widescreen image. "
-        f"Modern Korean economy documentary style illustration, dark sleek aesthetic, "
-        f"high contrast lighting, clean composition, minimal clutter, no text overlay. "
+        f"Generate a 16:9 widescreen candid documentary photograph, shot on 35mm lens, "
+        f"natural lighting, realistic skin texture, slight film grain, muted editorial color grading, "
+        f"modern Seoul South Korea atmosphere, no neon glow, no CGI look, no text overlay. "
         f"Subject: {prompt}"
     )
 
