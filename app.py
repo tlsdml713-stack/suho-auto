@@ -210,10 +210,10 @@ with tab_thumb:
         placeholder="예: 지금 모르면 손해 보는 이유",
     )
     t_main = st.text_input(
-        "메인 후킹 문구",
-        value=topic_title[:14] if topic_title else "",
-        placeholder="예: 핵심 한눈에 정리",
-    )
+    "메인 후킹 문구",
+    value=topic_title if topic_title else "",  # 👈 [:14] 제거!
+    placeholder="예: 핵심 한눈에 정리",
+)
     use_bg = st.checkbox("방금 생성한 AI 일러스트를 배경으로 합성하기", value=True)
 
     if st.button("🔥 썸네일 3안 한 번에 만들기", key="btn_thumb"):
