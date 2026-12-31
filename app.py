@@ -123,3 +123,80 @@ if st.session_state.script_data:
             kws = ", ".join(scene.get("highlight_keywords", []))
             st.caption(f"강조 키워드: {kws} | 이미지 프롬프트: {scene.get('visual_prompt', '')}")
             st.markdown("---")
+
+# ==========================================
+# 4단계: 시각 자료 (AI 일러스트 · 인포그래픽 카드 · 썸네일 3안)
+# ==========================================
+st.divider()
+st.subheader("🎨 4단계: 시각 자료 & 썸네일 3안 자동 생성")
+
+tab_img, tab_card, tab_thumb = st.tabs([
+    "🖼️ AI 일러스트 생성",
+    "📊 인포그래픽 카드",
+    "🔥 썸네일 3안",
+])
+
+with tab_img:
+    img_prompt = st.text_input(
+        "이미지 프롬프트 (영문 또는 한글)",
+        value="A young Korean office worker looking at rising tax refund graph on smartphone, moody studio lighting",
+    )
+    if st.button("✨ AI 일러스트 생성하기", key="btn_ai_img"):
+        if not gemini_key:
+            st.warning("왼쪽 사이드바에 Gemini API 키를 입력해 주세요.")
+        else:
+            with st.spinner("시네마틱 다큐 스타일 일러스트를 생성 중입니다..."):
+                try:
+                    img_bytes = generate_ai_image(gemini_key, img_prompt)
+                    st.image(img_bytes, caption="생성된 16:9 AI 일러스트", use_container_width=True)
+                    st.download_button(
+                        "⬇️ 일러스트 PNG 다운로드",
+                        data=img_bytes,
+                        file_name="scene_illustration.png",
+                        mime="image/png",
+                    )
+                except Exception as e:
+                    st.error(f"이미지 생성 오류: {e}")
+
+with tab_card:
+    c1, c2 = st.columns(2)
+    with c1:
+        card_badge = st.text_input("배지 문구", value="세테크 핵심")
+        card_title = st.text_input("카드 제목", value="연말정산 놓치면 손해 보는 금액")
+    with c2:
+        card_val = st.text_input("강조 수치/문구", value="최대 148만 원")
+        card_sub = st.text_input("보조 설명", value="연금저축 + IRP 세액공제 한도 기준")
+
+    if st.button("📊 인포그래픽 카드 생성하기", key="btn_card"):
+        card_bytes = create_infographic_card(
+            title=card_title,
+            highlight_value=card_val,
+            subtitle=card_sub,
+            badge=card_badge,
+        )
+        st.image(card_bytes, caption="1920x1080 인포그래픽 카드", use_container_width=True)
+        st.download_button(
+            "⬇️ 카드 PNG 다운로드",
+            data=card_bytes,
+            file_name="infographic_card.png",
+            mime="image/png",
+        )
+
+with tab_thumb:
+    t_tag = st.text_input("썸네일 태그", value="지금 당장 확인")
+    t_sub = st.text_input("서브 문구", value="모르면 국세청에 그냥 기부합니다")
+    t_main = st.text_input("메인 후킹 문구", value="연말정산 치트키")
+
+    if st.button("🔥 썸네일 3안 한 번에 만들기", key="btn_thumb"):
+        cols = st.columns(3)
+        for idx, col in enumerate(cols):
+            with col:
+                tb = create_thumbnail_draft(t_main, t_sub, t_tag, style_idx=idx)
+                st.image(tb, caption=f"썸네일 {idx + 1}안", use_container_width=True)
+                st.download_button(
+                    f"⬇️ {idx + 1}안 다운로드",
+                    data=tb,
+                    file_name=f"thumbnail_{idx + 1}.png",
+                    mime="image/png",
+                    key=f"dl_thumb_{idx}",
+                )
