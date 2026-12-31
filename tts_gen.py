@@ -15,8 +15,9 @@ def generate_tts_audio(
     stability: float = 0.45,
     similarity_boost: float = 0.75,
     style: float = 0.25,
+    speed: float = 1.08,
 ) -> bytes:
-    """ElevenLabs API로 자연스러운 숨소리·억양이 담긴 한국어 MP3 바이트를 생성합니다."""
+    """ElevenLabs API로 자연스러운 숨소리·억양·속도가 조절된 한국어 MP3 바이트를 생성합니다."""
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
     headers = {
         "xi-api-key": api_key,
@@ -31,6 +32,7 @@ def generate_tts_audio(
             "similarity_boost": similarity_boost, # 목소리 고유 톤 유지
             "style": style,                       # 살짝 높이면 다큐 스토리텔링 느낌 강화
             "use_speaker_boost": True,
+            "speed": speed,                       # 0.7 ~ 1.2 (경제 롱폼 추천: 1.05 ~ 1.12)
         },
     }
     response = requests.post(url, json=payload, headers=headers, timeout=60)
