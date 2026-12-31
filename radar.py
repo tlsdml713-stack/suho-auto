@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import datetime
 from google import genai
 from google.genai import types
@@ -19,16 +20,27 @@ def get_daily_topics(api_key: str) -> list[dict]:
 
 각 항목 키: category, title, hook, reason, angle
 """
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.8,
-        ),
-    )
-    try:
-        data = json.loads(response.text)
-        return data if isinstance(data, list) else []
-    except Exception:
-        return []
+
+    # 1순위 모델이 바쁘면(ServerError) 자동으로 예비 모델로 전환
+    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
+    last_error = None
+
+    for model_name in models_to_try:
+        for attempt in range(2):
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.8,
+                    ),
+                )
+                data = json.loads(response.text)
+                if isinstance(data, list) and len(data) > 0:
+                    return data
+            except Exception as e:
+                last_error = e
+                time.sleep(2)  # 2초 쉬었다가 재시도
+
+    raise RuntimeError(f"구글 AI 서버가 잠시 혼잡합니다. 잠시 후 다시 눌러주세요. (원인: {last_error})")
