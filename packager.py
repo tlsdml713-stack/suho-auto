@@ -9,8 +9,9 @@ def build_asset_zip(
     ai_image: bytes = None,
     infographic_card: bytes = None,
     thumbnails: list = None,
+    batch_scenes: list = None,
 ) -> bytes:
-    """생성된 모든 에셋(대본, 음성, 일러스트, 카드, 썸네일 3안)을 하나의 ZIP으로 묶습니다."""
+    """생성된 모든 에셋(대본, 씬별 음성·이미지, 썸네일 3안)을 하나의 ZIP으로 묶습니다."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         # 1. 대본 & 메타데이터
@@ -19,20 +20,24 @@ def build_asset_zip(
                 "01_script/script.json",
                 json.dumps(script_data, ensure_ascii=False, indent=2),
             )
-            # 바로 읽기 좋은 텍스트 버전
             if isinstance(script_data, dict):
-                lines = []
-                for k, v in script_data.items():
-                    lines.append(f"[{k}]\n{v}\n")
+                lines = [f"[{k}]\n{v}\n" for k, v in script_data.items()]
                 zf.writestr("01_script/script.txt", "\n".join(lines))
             else:
                 zf.writestr("01_script/script.txt", str(script_data))
 
-        # 2. 음성 (MP3)
+        # 2. 일괄 생성된 씬별 에셋 (번호순 정렬)
+        if batch_scenes:
+            for item in batch_scenes:
+                num = item["index"]
+                if item.get("audio"):
+                    zf.writestr(f"02_audio/scene_{num:02d}.mp3", item["audio"])
+                if item.get("image"):
+                    zf.writestr(f"03_visuals/scene_{num:02d}_{item['image_type']}.png", item["image"])
+
+        # 3. 개별 테스트 에셋 (있는 경우)
         if sample_audio:
             zf.writestr("02_audio/narration_sample.mp3", sample_audio)
-
-        # 3. AI 일러스트 & 인포그래픽 카드
         if ai_image:
             zf.writestr("03_visuals/ai_illustration.png", ai_image)
         if infographic_card:
