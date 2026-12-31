@@ -36,12 +36,11 @@ def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> 
         http_options=types.HttpOptions(api_version="v1beta"),
     )
     styled_prompt = (
-        f"Generate a 16:9 widescreen candid documentary photograph, shot on 35mm lens, "
-        f"natural lighting, realistic skin texture, slight film grain, muted editorial color grading, "
-        f"modern Seoul South Korea atmosphere, no neon glow, no CGI look, no text overlay. "
+        f"Generate a 16:9 widescreen minimalist editorial illustration in the style of The Economist magazine, "
+        f"matte paper texture, muted navy and warm beige color palette, clean flat shapes, "
+        f"subtle shading, sophisticated conceptual art, no glossy 3D render, no neon, no text overlay. "
         f"Subject: {prompt}"
     )
-
     last_error = None
     for model_name in ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"]:
         try:
