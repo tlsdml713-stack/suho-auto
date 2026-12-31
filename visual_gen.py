@@ -6,25 +6,25 @@ from PIL import Image, ImageDraw, ImageFont
 from google import genai
 from google.genai import types
 
-# 한글 폰트 자동 다운로드 (Streamlit Cloud 리눅스 환경 한글 깨짐 방지)
+# 한글 폰트 자동 다운로드 (안정적인 GitHub raw 주소 사용)
 FONT_DIR = "/tmp/suho_fonts"
-FONT_BOLD_PATH = os.path.join(FONT_DIR, "Pretendard-Bold.ttf")
-FONT_URL = "https://cdn.jsdelivr.net/gh/projectnoonnu/pretendard@1.3.9/public/static/alternative/Pretendard-Bold.ttf"
+FONT_BOLD_PATH = os.path.join(FONT_DIR, "NanumGothicBold.ttf")
+FONT_URL = "https://github.com/google/fonts/raw/main/ofl/nanumgothic/NanumGothic-Bold.ttf"
 
 
 def get_korean_font(size: int) -> ImageFont.FreeTypeFont:
     """한글이 깨지지 않는 볼드 폰트를 불러옵니다 (없으면 자동 다운로드)."""
     os.makedirs(FONT_DIR, exist_ok=True)
-    if not os.path.exists(FONT_BOLD_PATH):
+    if not os.path.exists(FONT_BOLD_PATH) or os.path.getsize(FONT_BOLD_PATH) < 100000:
         try:
             res = requests.get(FONT_URL, timeout=15)
-            if res.status_code == 200:
+            if res.status_code == 200 and len(res.content) > 100000:
                 with open(FONT_BOLD_PATH, "wb") as f:
                     f.write(res.content)
         except Exception:
             pass
 
-    if os.path.exists(FONT_BOLD_PATH):
+    if os.path.exists(FONT_BOLD_PATH) and os.path.getsize(FONT_BOLD_PATH) > 100000:
         return ImageFont.truetype(FONT_BOLD_PATH, size)
     return ImageFont.load_default()
 
