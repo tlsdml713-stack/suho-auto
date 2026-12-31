@@ -3,6 +3,7 @@ import streamlit as st
 from radar import get_daily_topics
 from script_gen import generate_full_script
 from tts_gen import VOICE_PRESETS, generate_tts_audio
+from visual_gen import generate_ai_image, create_infographic_card, create_thumbnail_draft
 
 st.set_page_config(page_title="수호천사형 AI 롱폼 자동화", layout="wide")
 st.title("🎬 수호천사형 AI 롱폼 자동화 스튜디오")
