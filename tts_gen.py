@@ -28,11 +28,11 @@ def generate_tts_audio(
         "text": text,
         "model_id": "eleven_multilingual_v2",
         "voice_settings": {
-            "stability": stability,               # 낮을수록 억양·감정 변화가 풍부해짐
-            "similarity_boost": similarity_boost, # 목소리 고유 톤 유지
-            "style": style,                       # 살짝 높이면 다큐 스토리텔링 느낌 강화
+            "stability": stability,
+            "similarity_boost": similarity_boost,
+            "style": style,
             "use_speaker_boost": True,
-            "speed": speed,                       # 0.7 ~ 1.2 (경제 롱폼 추천: 1.05 ~ 1.12)
+            "speed": speed,
         },
     }
     response = requests.post(url, json=payload, headers=headers, timeout=60)
