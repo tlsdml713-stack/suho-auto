@@ -9,6 +9,7 @@ from visual_gen import (
     create_thumbnail_draft,
 )
 from packager import build_asset_zip
+from batch_gen import run_batch_generation
 
 st.set_page_config(page_title="수호천사형 AI 롱폼 자동화", layout="wide")
 st.title("🎬 수호천사형 AI 롱폼 자동화 스튜디오")
