@@ -211,3 +211,39 @@ with tab_thumb:
                     key=f"dl_thumb_{idx}",
                 )
         st.session_state.last_thumbs = thumbs  # 👈 3) 3장이 다 담긴 바구니 저장하기
+
+# ==========================================
+# 5단계: 최종 에셋 ZIP 일괄 다운로드
+# ==========================================
+st.divider()
+st.subheader("📦 5단계: 전체 에셋 ZIP 일괄 다운로드")
+
+ready_items = {
+    "대본 데이터": st.session_state.get("script_data") is not None,
+    "나레이션 음성 (MP3)": st.session_state.get("sample_audio") is not None,
+    "AI 일러스트 (PNG)": st.session_state.get("last_ai_img") is not None,
+    "인포그래픽 카드 (PNG)": st.session_state.get("last_card") is not None,
+    "썸네일 3안 (PNG)": bool(st.session_state.get("last_thumbs")),
+}
+
+cols = st.columns(5)
+for (name, ok), col in zip(ready_items.items(), cols):
+    col.metric(label=name, value="준비됨" if ok else "대기")
+
+if any(ready_items.values()):
+    zip_bytes = build_asset_zip(
+        script_data=st.session_state.get("script_data"),
+        sample_audio=st.session_state.get("sample_audio"),
+        ai_image=st.session_state.get("last_ai_img"),
+        infographic_card=st.session_state.get("last_card"),
+        thumbnails=st.session_state.get("last_thumbs"),
+    )
+    st.download_button(
+        label="⬇️ 준비된 에셋 한 번에 ZIP 다운로드",
+        data=zip_bytes,
+        file_name="suho_longform_assets.zip",
+        mime="application/zip",
+        type="primary",
+    )
+else:
+    st.info("위 2~4단계에서 대본·음성·이미지 등을 하나 이상 생성하면 이곳에서 한 번에 ZIP으로 내려받을 수 있습니다.")
