@@ -2,7 +2,7 @@ import io
 import os
 import textwrap
 import requests
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 from google import genai
 from google.genai import types
 
@@ -40,7 +40,7 @@ def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> 
     )
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash-image",
+        model="gemini-2.5-flash-preview-image",
         contents=styled_prompt,
         config=types.GenerateContentConfig(
             response_modalities=["IMAGE", "TEXT"],
@@ -66,7 +66,6 @@ def create_infographic_card(
     img = Image.new("RGB", (w, h), (15, 20, 30))
     draw = ImageDraw.Draw(img)
 
-    # 은은한 그라데이션 테두리 카드
     margin = 100
     draw.rounded_rectangle(
         [margin, margin, w - margin, h - margin],
@@ -76,35 +75,31 @@ def create_infographic_card(
         width=4,
     )
 
-    # 상단 포인트 라인 & 배지
     draw.rounded_rectangle(
-        [margin + 70, margin + 70, margin + 320, margin + 128],
+        [margin + 70, margin + 70, margin + 350, margin + 132],
         radius=16,
         fill=accent_color,
     )
-    font_badge = get_korean_font(30)
-    draw.text((margin + 105, margin + 81), badge, font=font_badge, fill=(15, 20, 30))
+    font_badge = get_korean_font(32)
+    draw.text((margin + 100, margin + 82), badge, font=font_badge, fill=(15, 20, 30))
 
-    # 제목
-    font_title = get_korean_font(68)
+    font_title = get_korean_font(72)
     wrapped_title = textwrap.wrap(title, width=18)
-    y_cursor = margin + 190
+    y_cursor = margin + 195
     for line in wrapped_title[:2]:
         draw.text((margin + 70, y_cursor), line, font=font_title, fill=(245, 247, 250))
-        y_cursor += 92
+        y_cursor += 98
 
-    # 핵심 수치/문구 강조
-    font_val = get_korean_font(128)
+    font_val = get_korean_font(138)
     draw.text((margin + 70, y_cursor + 50), highlight_value, font=font_val, fill=accent_color)
 
-    # 보조 설명
     if subtitle:
-        font_sub = get_korean_font(44)
+        font_sub = get_korean_font(46)
         wrapped_sub = textwrap.wrap(subtitle, width=28)
-        sub_y = h - margin - 200
+        sub_y = h - margin - 195
         for line in wrapped_sub[:2]:
             draw.text((margin + 70, sub_y), line, font=font_sub, fill=(185, 198, 218))
-            sub_y += 62
+            sub_y += 66
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
@@ -116,41 +111,78 @@ def create_thumbnail_draft(
     sub_text: str,
     tag_text: str = "필수 확인",
     style_idx: int = 0,
+    bg_image_bytes: bytes = None,
 ) -> bytes:
-    """유튜브 썸네일 3안(고대비 경제 다큐 스타일, 1280x720)을 생성합니다."""
+    """AI 일러스트 배경 + 어두운 그라데이션 + 외곽선 텍스트를 합성한 유튜브 썸네일 (1280x720)."""
     w, h = 1280, 720
     themes = [
         {"bg": (14, 18, 26), "main": (255, 224, 51), "sub": (255, 255, 255), "tag_bg": (230, 57, 70)},
-        {"bg": (10, 25, 47), "main": (100, 255, 218), "sub": (240, 244, 248), "tag_bg": (255, 183, 3)},
-        {"bg": (28, 15, 20), "main": (255, 255, 255), "sub": (255, 190, 11), "tag_bg": (255, 77, 109)},
+        {"bg": (10, 25, 47), "main": (100, 255, 218), "sub": (245, 248, 252), "tag_bg": (255, 166, 0)},
+        {"bg": (28, 15, 20), "main": (255, 255, 255), "sub": (255, 209, 102), "tag_bg": (255, 59, 92)},
     ]
     t = themes[style_idx % len(themes)]
 
-    img = Image.new("RGB", (w, h), t["bg"])
+    # 1. 배경 이미지 준비 (AI 일러스트가 있으면 합성, 없으면 다크 배경)
+    if bg_image_bytes:
+        bg = Image.open(io.BytesIO(bg_image_bytes)).convert("RGB")
+        bg = bg.resize((w, h), Image.LANCZOS)
+        # 배경을 살짝 어둡고 선명하게 보정
+        bg = ImageEnhance.Brightness(bg).enhance(0.65)
+        bg = ImageEnhance.Contrast(bg).enhance(1.15)
+        img = bg.convert("RGBA")
+
+        # 텍스트 가독성을 위한 좌→우 어두운 그라데이션 오버레이
+        overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        odraw = ImageDraw.Draw(overlay)
+        for x in range(w):
+            # 왼쪽(텍스트 영역)은 진하게(alpha 215), 오른쪽은 이미지가 보이게(alpha 60)
+            alpha = int(215 - (x / w) * 155)
+            odraw.line([(x, 0), (x, h)], fill=(10, 14, 22, alpha))
+        img = Image.alpha_composite(img, overlay).convert("RGB")
+    else:
+        img = Image.new("RGB", (w, h), t["bg"])
+
     draw = ImageDraw.Draw(img)
 
-    # 배경 포인트 바
-    draw.rectangle([0, 0, 28, h], fill=t["tag_bg"])
-    draw.rectangle([0, h - 18, w, h], fill=t["main"])
+    # 2. 테두리 포인트 바
+    draw.rectangle([0, 0, 22, h], fill=t["tag_bg"])
+    draw.rectangle([0, h - 14, w, h], fill=t["main"])
 
-    # 상단 태그
-    font_tag = get_korean_font(42)
-    draw.rounded_rectangle([80, 75, 360, 150], radius=14, fill=t["tag_bg"])
-    draw.text((115, 88), tag_text, font=font_tag, fill=(255, 255, 255))
+    # 3. 상단 태그 배지
+    font_tag = get_korean_font(40)
+    tag_bbox = draw.textbbox((0, 0), tag_text, font=font_tag)
+    tag_w = tag_bbox[2] - tag_bbox[0] + 64
+    draw.rounded_rectangle([75, 70, 75 + tag_w, 142], radius=14, fill=t["tag_bg"])
+    draw.text((107, 82), tag_text, font=font_tag, fill=(255, 255, 255))
 
-    # 서브 문구
-    font_sub = get_korean_font(62)
-    draw.text((80, 190), sub_text, font=font_sub, fill=t["sub"])
+    # 4. 서브 문구 (외곽선 적용)
+    font_sub = get_korean_font(58)
+    draw.text(
+        (75, 185),
+        sub_text,
+        font=font_sub,
+        fill=t["sub"],
+        stroke_width=4,
+        stroke_fill=(0, 0, 0),
+    )
 
-    # 메인 후킹 문구 (2줄 자동 줄바꿈)
+    # 5. 메인 후킹 문구 (2줄 자동 줄바꿈 + 두꺼운 외곽선 + 그림자)
     font_main = get_korean_font(124)
     wrapped = textwrap.wrap(main_text, width=9)
-    y = 300
+    y = 290
     for line in wrapped[:2]:
-        # 가독성 그림자
-        draw.text((86, y + 6), line, font=font_main, fill=(0, 0, 0))
-        draw.text((80, y), line, font=font_main, fill=t["main"])
-        y += 148
+        # 진한 그림자
+        draw.text((83, y + 8), line, font=font_main, fill=(0, 0, 0))
+        # 본문 + 외곽선
+        draw.text(
+            (75, y),
+            line,
+            font=font_main,
+            fill=t["main"],
+            stroke_width=7,
+            stroke_fill=(0, 0, 0),
+        )
+        y += 150
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
