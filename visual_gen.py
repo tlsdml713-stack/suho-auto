@@ -30,23 +30,28 @@ def get_korean_font(size: int) -> ImageFont.FreeTypeFont:
 
 
 def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> bytes:
-    """Imagen 3 (google-genai)로 경제 다큐 톤 AI 일러스트를 생성합니다."""
+    """Gemini Developer API로 경제 다큐 톤 AI 일러스트를 생성합니다."""
     client = genai.Client(api_key=api_key)
     styled_prompt = (
+        f"Generate a 16:9 widescreen image. "
         f"Modern Korean economy documentary style illustration, dark sleek aesthetic, "
         f"high contrast lighting, clean composition, minimal clutter, no text overlay. "
         f"Subject: {prompt}"
     )
-    result = client.models.generate_images(
-        model="imagen-3.0-generate-002",
-        prompt=styled_prompt,
-        config=types.GenerateImagesConfig(
-            number_of_images=1,
-            aspect_ratio=aspect_ratio,
-            output_mime_type="image/png",
+
+    response = client.models.generate_content(
+        model="gemini-2.0-flash-exp-image-generation",
+        contents=styled_prompt,
+        config=types.GenerateContentConfig(
+            response_modalities=["IMAGE", "TEXT"],
         ),
     )
-    return result.generated_images[0].image.image_bytes
+
+    for part in response.candidates[0].content.parts:
+        if part.inline_data is not None:
+            return part.inline_data.data
+
+    raise RuntimeError("이미지 데이터가 반환되지 않았습니다. 프롬프트를 조금 더 구체적으로 입력해 보세요.")
 
 
 def create_infographic_card(
