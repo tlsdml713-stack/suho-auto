@@ -30,8 +30,11 @@ def get_korean_font(size: int) -> ImageFont.FreeTypeFont:
 
 
 def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> bytes:
-    """Gemini Developer API로 경제 다큐 톤 AI 일러스트를 생성합니다."""
-    client = genai.Client(api_key=api_key)
+    """Gemini Developer API(v1beta)로 경제 다큐 톤 AI 일러스트를 생성합니다."""
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(api_version="v1beta"),
+    )
     styled_prompt = (
         f"Generate a 16:9 widescreen image. "
         f"Modern Korean economy documentary style illustration, dark sleek aesthetic, "
@@ -39,20 +42,24 @@ def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> 
         f"Subject: {prompt}"
     )
 
-    response = client.models.generate_content(
-        model="gemini-2.5-flash-preview-image",
-        contents=styled_prompt,
-        config=types.GenerateContentConfig(
-            response_modalities=["IMAGE", "TEXT"],
-        ),
-    )
+    last_error = None
+    for model_name in ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"]:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=styled_prompt,
+                config=types.GenerateContentConfig(
+                    response_modalities=["IMAGE", "TEXT"],
+                ),
+            )
+            for part in response.candidates[0].content.parts:
+                if part.inline_data is not None:
+                    return part.inline_data.data
+        except Exception as e:
+            last_error = e
+            continue
 
-    for part in response.candidates[0].content.parts:
-        if part.inline_data is not None:
-            return part.inline_data.data
-
-    raise RuntimeError("이미지 데이터가 반환되지 않았습니다. 프롬프트를 조금 더 구체적으로 입력해 보세요.")
-
+    raise RuntimeError(f"이미지 생성 실패: {last_error}")
 
 def create_infographic_card(
     title: str,
