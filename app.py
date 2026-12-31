@@ -240,3 +240,115 @@ with tab_thumb:
                 st.image(tb, caption=f"썸네일 {idx + 1}안", use_container_width=True)
                 st.download_button(
                     f"⬇️ {idx + 1}안 다운로드",
+                    data=tb,
+                    file_name=f"thumbnail_{idx + 1}.png",
+                    mime="image/png",
+                    key=f"dl_thumb_{idx}",
+                )
+        st.session_state.last_thumbs = thumbs
+
+# ==========================================
+# 4.5단계: 원클릭 씬(Scene)별 일괄 생성 모드
+# ==========================================
+st.divider()
+st.subheader("⚡ 원클릭 전체 씬(Scene) 일괄 생성")
+st.caption("2단계 대본의 모든 장면을 자동으로 돌면서 씬별 음성(MP3)과 일러스트/카드를 한 번에 만듭니다.")
+
+b_col1, b_col2 = st.columns([2, 1])
+with b_col1:
+    max_ai = st.slider(
+        "AI 일러스트로 생성할 핵심 씬 개수 (나머지는 무료 인포그래픽 카드로 자동 채움)",
+        min_value=0,
+        max_value=10,
+        value=3,
+    )
+with b_col2:
+    run_batch = st.button(
+        "🚀 전체 씬 일괄 생성 시작",
+        type="primary",
+        disabled=not bool(st.session_state.get("script_data")),
+        use_container_width=True,
+    )
+
+if run_batch:
+    if not eleven_key:
+        st.warning("설정의 Secrets에 `ELEVENLABS_API_KEY`를 먼저 등록해 주세요.")
+    else:
+        prog_bar = st.progress(0.0, text="일괄 생성 준비 중...")
+
+        def _update(done, total, msg):
+            prog_bar.progress(done / max(total, 1), text=msg)
+
+        voice_id = VOICE_PRESETS[selected_voice_name]
+        st.session_state.batch_scenes = run_batch_generation(
+            script_data=st.session_state.script_data,
+            gemini_key=gemini_key,
+            eleven_key=eleven_key,
+            voice_id=voice_id,
+            max_ai_images=max_ai,
+            progress_callback=_update,
+        )
+        st.success(
+            f"총 {len(st.session_state.batch_scenes)}개 씬 생성 완료! "
+            "아래 5단계에서 ZIP으로 바로 내려받으세요."
+        )
+
+if st.session_state.get("batch_scenes"):
+    with st.expander(
+        f"👀 생성된 씬 미리보기 ({len(st.session_state.batch_scenes)}개)",
+        expanded=False,
+    ):
+        for sc in st.session_state.batch_scenes:
+            c1, c2 = st.columns([1, 2])
+            with c1:
+                st.image(
+                    sc["image"],
+                    caption=f"Scene {sc['index']:02d} ({sc['image_type']})",
+                    use_container_width=True,
+                )
+            with c2:
+                st.markdown(f"**{sc['index']:02d}. {sc['title']}**")
+                st.caption(sc["narration"])
+                if sc.get("audio"):
+                    st.audio(sc["audio"], format="audio/mp3")
+
+# ==========================================
+# 5단계: 최종 에셋 ZIP 일괄 다운로드
+# ==========================================
+st.divider()
+st.subheader("📦 5단계: 전체 에셋 ZIP 일괄 다운로드")
+
+ready_items = {
+    "대본 데이터": st.session_state.get("script_data") is not None,
+    "나레이션 음성 (MP3)": st.session_state.get("sample_audio") is not None,
+    "AI 일러스트 (PNG)": st.session_state.get("last_ai_img") is not None,
+    "인포그래픽 카드 (PNG)": st.session_state.get("last_card") is not None,
+    "썸네일 3안 (PNG)": bool(st.session_state.get("last_thumbs")),
+    "씬별 일괄 에셋": bool(st.session_state.get("batch_scenes")),
+}
+
+cols = st.columns(6)
+for (name, ok), col in zip(ready_items.items(), cols):
+    col.metric(label=name, value="준비됨" if ok else "대기")
+
+if any(ready_items.values()):
+    zip_bytes = build_asset_zip(
+        script_data=st.session_state.get("script_data"),
+        sample_audio=st.session_state.get("sample_audio"),
+        ai_image=st.session_state.get("last_ai_img"),
+        infographic_card=st.session_state.get("last_card"),
+        thumbnails=st.session_state.get("last_thumbs"),
+        batch_scenes=st.session_state.get("batch_scenes"),
+    )
+    st.download_button(
+        label="⬇️ 준비된 에셋 한 번에 ZIP 다운로드",
+        data=zip_bytes,
+        file_name="suho_longform_assets.zip",
+        mime="application/zip",
+        type="primary",
+    )
+else:
+    st.info(
+        "위 2~4단계에서 대본·음성·이미지 등을 하나 이상 생성하면 "
+        "이곳에서 한 번에 ZIP으로 내려받을 수 있습니다."
+    )
