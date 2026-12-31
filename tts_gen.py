@@ -2,6 +2,7 @@ import requests
 
 # ElevenLabs 다큐/스토리텔링에 잘 어울리는 기본 다국어 지원 보이스 후보
 VOICE_PRESETS = {
+    "커스텀 청년 보이스 (수호천사 스타일)": "ZBfkllpYmUyxwRyQt8Zw",
     "Brian (차분·묵직한 남성 다큐 톤)": "nPczCjzI2devNBz1zQrb",
     "Adam (젊고 묵직한 유튜브 중저음)": "pNInz6obpgDQGcFmaJgB",
     "Chris (젊고 차분·편안한 남성 톤)": "iP95p4xoKVk53GoZ742B",
