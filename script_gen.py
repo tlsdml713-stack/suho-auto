@@ -21,8 +21,9 @@ def generate_full_script(api_key: str, topic: dict) -> dict:
     client = genai.Client(api_key=api_key)
 
     prompt = f"""
-당신은 유튜브 '수호천사' 스타일(10~15분 분량, 몰입형 경제·스토리텔링 해설)의 수석 방송작가이자 영상 디렉터입니다.
+당신은 10~15분 분량의 몰입형 경제·스토리텔링 해설 유튜브 채널의 수석 방송작가이자 영상 디렉터입니다.
 아래 주제로 **실제 고품질 TTS(ElevenLabs/Typecast)에 바로 넣을 수 있는 대본**과 **장면별 시각·자막 연출 설계도**를 JSON으로 작성하세요.
+인사말이나 채널명 자기소개 없이, 첫 문장부터 시청자의 궁금증을 자극하는 핵심 질문이나 충격적인 수치로 바로 시작하세요.
 
 [선택된 주제]
 - 카테고리: {topic.get('category', '')}
