@@ -40,7 +40,7 @@ def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> 
     )
 
     response = client.models.generate_content(
-        model="gemini-2.0-flash-exp-image-generation",
+        model="gemini-2.5-flash-image",
         contents=styled_prompt,
         config=types.GenerateContentConfig(
             response_modalities=["IMAGE", "TEXT"],
