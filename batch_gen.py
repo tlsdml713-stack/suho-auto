@@ -78,15 +78,17 @@ def run_batch_generation(
             except Exception as e:
                 print(f"[씬 {scene_num}] 음성 생성 실패: {e}")
 
-        # 2. 씬별 시각 자료 생성 (앞쪽 N개는 AI 일러스트, 나머지는 인포그래픽 카드)
+        # 2. 씬별 시각 자료 생성 (일러스트 ↔ 실사 자동 교차, 나머지 씬은 인포그래픽 카드)
         img_bytes = None
         img_type = "card"
         if gemini_key and idx < max_ai_images:
+            # 0, 2, 4... 는 일러스트(editorial), 1, 3, 5... 는 실사(photo)
+            chosen_style = "editorial" if idx % 2 == 0 else "photo"
             try:
-                img_bytes = generate_ai_image(gemini_key, str(visual_prompt))
-                img_type = "ai"
+                img_bytes = generate_ai_image(gemini_key, str(visual_prompt), style=chosen_style)
+                img_type = chosen_style  # 파일명에도 scene_01_editorial.png, scene_02_photo.png 로 구분!
             except Exception as e:
-                print(f"[씬 {scene_num}] AI 일러스트 실패 → 인포그래픽 카드로 대체: {e}")
+                print(f"[씬 {scene_num}] AI 이미지 실패 → 인포그래픽 카드로 대체: {e}")
 
         if img_bytes is None:
             img_bytes = create_infographic_card(
