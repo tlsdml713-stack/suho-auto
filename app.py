@@ -176,6 +176,7 @@ with tab_card:
             subtitle=card_sub,
             badge=card_badge,
         )
+        st.session_state.last_card = card_bytes  # 👈 이 한 줄만 추가된 것!
         st.image(card_bytes, caption="1920x1080 인포그래픽 카드", use_container_width=True)
         st.download_button(
             "⬇️ 카드 PNG 다운로드",
@@ -195,10 +196,12 @@ with tab_thumb:
         if use_bg and not bg_bytes:
             st.info("아직 생성된 AI 일러스트가 없어 기본 다크 배경으로 생성합니다. 먼저 'AI 일러스트 생성' 탭에서 이미지를 뽑아보세요!")
 
+        thumbs = []  # 👈 1) 빈 바구니 만들기
         cols = st.columns(3)
         for idx, col in enumerate(cols):
             with col:
                 tb = create_thumbnail_draft(t_main, t_sub, t_tag, style_idx=idx, bg_image_bytes=bg_bytes)
+                thumbs.append(tb)  # 👈 2) 만든 썸네일 바구니에 담기
                 st.image(tb, caption=f"썸네일 {idx + 1}안", use_container_width=True)
                 st.download_button(
                     f"⬇️ {idx + 1}안 다운로드",
@@ -207,3 +210,4 @@ with tab_thumb:
                     mime="image/png",
                     key=f"dl_thumb_{idx}",
                 )
+        st.session_state.last_thumbs = thumbs  # 👈 3) 3장이 다 담긴 바구니 저장하기
