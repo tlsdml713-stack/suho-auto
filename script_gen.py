@@ -1,90 +1,104 @@
 import json
 import re
-import time
 from google import genai
 from google.genai import types
 
-def _extract_json(text: str) -> dict:
-    """응답에서 순수 JSON만 안전하게 추출합니다."""
+
+def _extract_json(text: str):
     text = text.strip()
-    try:
-        return json.loads(text)
-    except Exception:
-        # 코드블록(```json ... ```)으로 감싸져 있을 경우 벗겨내기
-        match = re.search(r"\{.*\}", text, re.DOTALL)
-        if match:
-            return json.loads(match.group(0))
-        raise
+    match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text)
+    if match:
+        text = match.group(1).strip()
+    return json.loads(text)
+
 
 def generate_full_script(api_key: str, topic: dict) -> dict:
-    """선택한 주제로 10~15분 분량 대본 + 컷별 연출/자막 위치 JSON을 생성합니다."""
+    """
+    1단계: 5개 챕터 목차 설계
+    2단계: 챕터별 상세 대본(각 1,200~1,500자) + B-roll 검색 키워드 분할 생성
+    → 총 10~12분 분량(6,000~7,500자), 15~20개 씬 자동 완성
+    """
     client = genai.Client(api_key=api_key)
+    model_name = "gemini-2.5-flash"
 
-    prompt = f"""
-당신은 10~15분 분량의 몰입형 경제·스토리텔링 해설 유튜브 채널의 수석 방송작가이자 영상 디렉터입니다.
-아래 주제로 **실제 고품질 TTS(ElevenLabs/Typecast)에 바로 넣을 수 있는 대본**과 **장면별 시각·자막 연출 설계도**를 JSON으로 작성하세요.
-인사말이나 채널명 자기소개 없이, 첫 문장부터 시청자의 궁금증을 자극하는 핵심 질문이나 충격적인 수치로 바로 시작하세요.
+    # 1단계: 목차 생성
+    outline_prompt = f"""
+당신은 10~12분 분량의 고품격 경제·사회 다큐멘터리 수석 작가입니다.
+인사말이나 채널명 자기소개는 절대 넣지 마세요.
 
-[선택된 주제]
-- 카테고리: {topic.get('category', '')}
-- 가제목: {topic.get('title', '')}
-- 오프닝 훅: {topic.get('hook', '')}
-- 핵심 관점: {topic.get('angle', '')}
+주제: {topic.get('title', '')}
+카테고리: {topic.get('category', '')}
+오프닝 훅: {topic.get('hook', '')}
 
-[필수 연출 규칙]
-1. **구어체 & 호흡 가공 (AI 티 제거):**
-   - 딱딱한 문어체("~하였습니다") 대신 자연스럽게 말하는 톤("~했죠", "~인 겁니다", "그런데 여기서 반전이 있습니다.")을 사용하세요.
-   - 중요한 반전이나 강조 앞에는 쉼표(,)나 말줄임표(...)로 호흡(정적)을 넣어주세요.
-2. **화면 타입 3단 하이브리드 배분 (`visual_type`):**
-   - `video`: 도입부 훅, 클라이맥스 등 핵심 장면 (2~3개)
-   - `image`: 본문 스토리텔링용 다큐 일러스트 (전체의 약 55%)
-   - `card`: 숫자, 비교, 핵심 요약 인포그래픽 카드 (전체의 약 30%)
-3. **자막 자율 위치 (`subtitle_layout`):**
-   - `bottom`: 일반 와이드/풍경 컷 (하단 중앙)
-   - `right`: 좌측에 인물·오브젝트가 있는 컷 (우측 중앙)
-   - `left`: 우측에 인물·오브젝트가 있는 컷 (좌측 중앙)
-   - `center_card`: 인포그래픽/숫자 강조 컷 (상단 타이틀 + 중앙 수치)
-4. **분량:** 5개 챕터, 총 15~18개 씬(Scene)으로 알차고 몰입감 있게 구성하세요. 각 `narration`은 3~5문장으로 작성하세요.
-
-반드시 아래 JSON 구조로만 응답하세요:
+이 주제로 시청 지속 시간을 끝까지 잡는 **5개 챕터 목차**를 JSON으로 설계하세요.
+반드시 아래 형식만 출력하세요:
 {{
-  "video_title": "최종 추천 제목",
-  "estimated_minutes": 12,
-  "thumbnail_texts": ["썸네일 문구 1(2~3단어)", "썸네일 문구 2", "썸네일 문구 3"],
-  "scenes": [
+  "title": "최종 영상 제목",
+  "chapters": [
     {{
-      "scene_id": 1,
-      "chapter": "챕터 제목",
-      "visual_type": "video",
-      "subtitle_layout": "bottom",
-      "narration": "자연스러운 구어체 내레이션 텍스트 (쉼표·호흡 포함)",
-      "highlight_keywords": ["강조할 키워드1", "숫자/핵심어2"],
-      "visual_prompt": "dark cinematic documentary illustration style, English description of the scene, no text"
+      "chapter_num": 1,
+      "chapter_title": "챕터 소제목 (짧고 강렬하게)",
+      "core_message": "이 챕터에서 다룰 핵심 내용과 통계/사례"
     }}
   ]
 }}
 """
+    outline_resp = client.models.generate_content(
+        model=model_name,
+        contents=outline_prompt,
+        config=types.GenerateContentConfig(temperature=0.7),
+    )
+    outline = _extract_json(outline_resp.text)
 
-    models_to_try = ["gemini-2.5-flash", "gemini-2.0-flash"]
-    last_error = None
+    # 2단계: 챕터별 상세 대본 + B-roll 키워드 생성
+    all_scenes = []
+    scene_counter = 1
 
-    for model_name in models_to_try:
-        for attempt in range(2):
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=prompt,
-                    config=types.GenerateContentConfig(
-                        response_mime_type="application/json",
-                        temperature=0.7,
-                        max_output_tokens=8192,
-                    ),
-                )
-                data = _extract_json(response.text)
-                if isinstance(data, dict) and "scenes" in data and len(data["scenes"]) > 0:
-                    return data
-            except Exception as e:
-                last_error = f"{model_name}: {type(e).__name__} - {str(e)}"
-                time.sleep(3)
+    for ch in outline.get("chapters", []):
+        ch_num = ch.get("chapter_num", 1)
+        ch_title = ch.get("chapter_title", "")
+        core_msg = ch.get("core_message", "")
 
-    raise RuntimeError(f"대본 생성 실패: {last_error}")
+        ch_prompt = f"""
+당신은 경제 다큐멘터리 메인 작가입니다.
+전체 제목: {outline.get('title', '')}
+현재 챕터 {ch_num}: {ch_title}
+핵심 내용: {core_msg}
+
+이 챕터를 **약 2분~2분 30초 분량(총 1,200자 이상)**으로 깊이 있게 작성하되,
+시청자가 지루하지 않도록 **4개의 씬(Scene)**으로 쪼개서 작성하세요.
+- 각 씬의 narration은 **300~380자**의 자연스러운 구어체 다큐멘터리 톤으로 작성하세요.
+- 인사말이나 특정 채널명 언급 금지. 첫 문장부터 팩트·질문·수치로 몰입감을 주세요.
+- visual_type은 "broll"(실사 동영상)과 "editorial"(이코노미스트풍 일러스트)을 번갈아 지정하세요.
+- broll_query는 Pexels 무료 동영상 검색에 바로 쓸 수 있는 **구체적인 영어 키워드 2~3단어**로 적으세요. (예: "Seoul night city", "stock market graph", "empty office building")
+- visual_prompt는 일러스트/이미지 생성용 영어 묘사를 적으세요.
+
+반드시 아래 JSON 배열 형식만 출력하세요:
+[
+  {{
+    "narration": "자연스러운 TTS용 나레이션 텍스트...",
+    "visual_type": "broll",
+    "broll_query": "Seoul night traffic",
+    "visual_prompt": "Minimalist editorial illustration of...",
+    "highlight_words": ["10조 원", "35%"]
+  }}
+]
+"""
+        ch_resp = client.models.generate_content(
+            model=model_name,
+            contents=ch_prompt,
+            config=types.GenerateContentConfig(temperature=0.7),
+        )
+        ch_scenes = _extract_json(ch_resp.text)
+
+        for sc in ch_scenes:
+            sc["scene_num"] = scene_counter
+            sc["chapter_num"] = ch_num
+            sc["chapter_title"] = ch_title
+            all_scenes.append(sc)
+            scene_counter += 1
+
+    return {
+        "title": outline.get("title", topic.get("title", "")),
+        "scenes": all_scenes,
+    }
