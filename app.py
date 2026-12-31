@@ -8,8 +8,8 @@ from visual_gen import (
     create_infographic_card,
     create_thumbnail_draft,
 )
-from packager import build_asset_zip
 from batch_gen import run_batch_generation
+from packager import build_asset_zip
 
 st.set_page_config(page_title="수호천사형 AI 롱폼 자동화", layout="wide")
 st.title("🎬 수호천사형 AI 롱폼 자동화 스튜디오")
@@ -27,6 +27,7 @@ for k, v in [
     ("last_ai_img", None),
     ("last_card", None),
     ("last_thumbs", []),
+    ("batch_scenes", []),
 ]:
     if k not in st.session_state:
         st.session_state[k] = v
@@ -44,6 +45,7 @@ if st.button("🔎 오늘 영상 만들어줘 (추천 주제 3선 뽑기)", type
         st.session_state.topics = get_daily_topics(gemini_key)
         st.session_state.selected_topic = None
         st.session_state.script_data = None
+        st.session_state.batch_scenes = []
 
 if st.session_state.topics:
     for idx, t in enumerate(st.session_state.topics):
@@ -59,6 +61,7 @@ if st.session_state.topics:
                 if st.button("이 주제로 선택", key=f"select_topic_{idx}"):
                     st.session_state.selected_topic = t
                     st.session_state.script_data = None
+                    st.session_state.batch_scenes = []
                     st.rerun()
 
 # 선택된 주제 제목 추출 (2~4단계 자동 연동용)
@@ -81,6 +84,7 @@ st.subheader("2단계: 대본 & 제작 설계도 자동 생성")
 if st.button("📝 선택한 주제로 대본 생성하기", disabled=not bool(sel_topic)):
     with st.spinner("다큐멘터리 스타일 롱폼 대본을 작성 중입니다..."):
         st.session_state.script_data = generate_full_script(gemini_key, sel_topic)
+        st.session_state.batch_scenes = []
 
 if st.session_state.script_data:
     with st.expander("📄 생성된 대본 미리보기 (클릭해서 펼치기)", expanded=True):
@@ -211,10 +215,10 @@ with tab_thumb:
         placeholder="예: 지금 모르면 손해 보는 이유",
     )
     t_main = st.text_input(
-    "메인 후킹 문구",
-    value=topic_title if topic_title else "",  # 👈 [:14] 제거!
-    placeholder="예: 핵심 한눈에 정리",
-)
+        "메인 후킹 문구",
+        value=topic_title if topic_title else "",
+        placeholder="예: 핵심 한눈에 정리",
+    )
     use_bg = st.checkbox("방금 생성한 AI 일러스트를 배경으로 합성하기", value=True)
 
     if st.button("🔥 썸네일 3안 한 번에 만들기", key="btn_thumb"):
@@ -236,48 +240,3 @@ with tab_thumb:
                 st.image(tb, caption=f"썸네일 {idx + 1}안", use_container_width=True)
                 st.download_button(
                     f"⬇️ {idx + 1}안 다운로드",
-                    data=tb,
-                    file_name=f"thumbnail_{idx + 1}.png",
-                    mime="image/png",
-                    key=f"dl_thumb_{idx}",
-                )
-        st.session_state.last_thumbs = thumbs
-
-# ==========================================
-# 5단계: 최종 에셋 ZIP 일괄 다운로드
-# ==========================================
-st.divider()
-st.subheader("📦 5단계: 전체 에셋 ZIP 일괄 다운로드")
-
-ready_items = {
-    "대본 데이터": st.session_state.get("script_data") is not None,
-    "나레이션 음성 (MP3)": st.session_state.get("sample_audio") is not None,
-    "AI 일러스트 (PNG)": st.session_state.get("last_ai_img") is not None,
-    "인포그래픽 카드 (PNG)": st.session_state.get("last_card") is not None,
-    "썸네일 3안 (PNG)": bool(st.session_state.get("last_thumbs")),
-}
-
-cols = st.columns(5)
-for (name, ok), col in zip(ready_items.items(), cols):
-    col.metric(label=name, value="준비됨" if ok else "대기")
-
-if any(ready_items.values()):
-    zip_bytes = build_asset_zip(
-        script_data=st.session_state.get("script_data"),
-        sample_audio=st.session_state.get("sample_audio"),
-        ai_image=st.session_state.get("last_ai_img"),
-        infographic_card=st.session_state.get("last_card"),
-        thumbnails=st.session_state.get("last_thumbs"),
-    )
-    st.download_button(
-        label="⬇️ 준비된 에셋 한 번에 ZIP 다운로드",
-        data=zip_bytes,
-        file_name="suho_longform_assets.zip",
-        mime="application/zip",
-        type="primary",
-    )
-else:
-    st.info(
-        "위 2~4단계에서 대본·음성·이미지 등을 하나 이상 생성하면 "
-        "이곳에서 한 번에 ZIP으로 내려받을 수 있습니다."
-    )
