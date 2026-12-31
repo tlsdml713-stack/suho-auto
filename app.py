@@ -143,12 +143,13 @@ with tab_img:
     )
     if st.button("✨ AI 일러스트 생성하기", key="btn_ai_img"):
         if not gemini_key:
-            st.warning("왼쪽 사이드바에 Gemini API 키를 입력해 주세요.")
+            st.warning("Secrets에 GEMINI_API_KEY를 입력해 주세요.")
         else:
             with st.spinner("시네마틱 다큐 스타일 일러스트를 생성 중입니다..."):
                 try:
                     img_bytes = generate_ai_image(gemini_key, img_prompt)
-                    st.image(img_bytes, caption="생성된 16:9 AI 일러스트", use_container_width=True)
+                    st.session_state.last_ai_img = img_bytes  # 썸네일 배경용으로 저장
+                    st.image(img_bytes, caption="생성된 16:9 AI 일러스트 (썸네일 배경 자동 연동!)", use_container_width=True)
                     st.download_button(
                         "⬇️ 일러스트 PNG 다운로드",
                         data=img_bytes,
@@ -186,12 +187,17 @@ with tab_thumb:
     t_tag = st.text_input("썸네일 태그", value="지금 당장 확인")
     t_sub = st.text_input("서브 문구", value="모르면 국세청에 그냥 기부합니다")
     t_main = st.text_input("메인 후킹 문구", value="연말정산 치트키")
+    use_bg = st.checkbox("방금 생성한 AI 일러스트를 배경으로 합성하기", value=True)
 
     if st.button("🔥 썸네일 3안 한 번에 만들기", key="btn_thumb"):
+        bg_bytes = st.session_state.get("last_ai_img") if use_bg else None
+        if use_bg and not bg_bytes:
+            st.info("아직 생성된 AI 일러스트가 없어 기본 다크 배경으로 생성합니다. 먼저 'AI 일러스트 생성' 탭에서 이미지를 뽑아보세요!")
+
         cols = st.columns(3)
         for idx, col in enumerate(cols):
             with col:
-                tb = create_thumbnail_draft(t_main, t_sub, t_tag, style_idx=idx)
+                tb = create_thumbnail_draft(t_main, t_sub, t_tag, style_idx=idx, bg_image_bytes=bg_bytes)
                 st.image(tb, caption=f"썸네일 {idx + 1}안", use_container_width=True)
                 st.download_button(
                     f"⬇️ {idx + 1}안 다운로드",
