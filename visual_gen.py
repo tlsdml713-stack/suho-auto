@@ -29,18 +29,31 @@ def get_korean_font(size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.load_default()
 
 
-def generate_ai_image(api_key: str, prompt: str, aspect_ratio: str = "16:9") -> bytes:
-    """Gemini Developer API(v1beta)로 경제 다큐 톤 AI 일러스트를 생성합니다."""
+def generate_ai_image(api_key: str, prompt: str, style: str = "editorial") -> bytes:
+    """
+    style='editorial': 이코노미스트풍 에디토리얼 일러스트
+    style='photo': 35mm 다큐멘터리 실사 사진
+    """
     client = genai.Client(
         api_key=api_key,
         http_options=types.HttpOptions(api_version="v1beta"),
     )
-    styled_prompt = (
-        f"Generate a 16:9 widescreen minimalist editorial illustration in the style of The Economist magazine, "
-        f"matte paper texture, muted navy and warm beige color palette, clean flat shapes, "
-        f"subtle shading, sophisticated conceptual art, no glossy 3D render, no neon, no text overlay. "
-        f"Subject: {prompt}"
-    )
+
+    if style == "photo":
+        styled_prompt = (
+            f"Generate a 16:9 widescreen candid documentary photograph, shot on 35mm lens, "
+            f"natural lighting, realistic skin texture, slight film grain, muted editorial color grading, "
+            f"modern Seoul South Korea atmosphere, no neon glow, no CGI look, no text overlay. "
+            f"Subject: {prompt}"
+        )
+    else:
+        styled_prompt = (
+            f"Generate a 16:9 widescreen minimalist editorial illustration in the style of The Economist magazine, "
+            f"matte paper texture, muted navy and warm beige color palette, clean flat shapes, "
+            f"subtle shading, sophisticated conceptual art, no glossy 3D render, no neon, no text overlay. "
+            f"Subject: {prompt}"
+        )
+
     last_error = None
     for model_name in ["gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"]:
         try:
