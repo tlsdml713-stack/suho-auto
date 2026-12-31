@@ -1,10 +1,23 @@
 import json
+import re
 import time
 from google import genai
 from google.genai import types
 
+def _extract_json(text: str) -> dict:
+    """응답에서 순수 JSON만 안전하게 추출합니다."""
+    text = text.strip()
+    try:
+        return json.loads(text)
+    except Exception:
+        # 코드블록(```json ... ```)으로 감싸져 있을 경우 벗겨내기
+        match = re.search(r"\{.*\}", text, re.DOTALL)
+        if match:
+            return json.loads(match.group(0))
+        raise
+
 def generate_full_script(api_key: str, topic: dict) -> dict:
-    """선택한 주제로 10~15분 분량(약 4,500~6,000자)의 대본 + 컷별 연출/자막 위치 JSON을 생성합니다."""
+    """선택한 주제로 10~15분 분량 대본 + 컷별 연출/자막 위치 JSON을 생성합니다."""
     client = genai.Client(api_key=api_key)
 
     prompt = f"""
@@ -22,15 +35,15 @@ def generate_full_script(api_key: str, topic: dict) -> dict:
    - 딱딱한 문어체("~하였습니다") 대신 자연스럽게 말하는 톤("~했죠", "~인 겁니다", "그런데 여기서 반전이 있습니다.")을 사용하세요.
    - 중요한 반전이나 강조 앞에는 쉼표(,)나 말줄임표(...)로 호흡(정적)을 넣어주세요.
 2. **화면 타입 3단 하이브리드 배분 (`visual_type`):**
-   - `video`: 도입부 훅, 클라이맥스 등 핵심 장면 (2~3개만 배치해 제작비 방어)
-   - `image`: 본문 스토리텔링용 다큐 일러스트 (전체 55% 내외)
-   - `card`: 숫자, 비교, 핵심 요약 인포그래픽 카드 (전체 30% 내외)
+   - `video`: 도입부 훅, 클라이맥스 등 핵심 장면 (2~3개)
+   - `image`: 본문 스토리텔링용 다큐 일러스트 (전체의 약 55%)
+   - `card`: 숫자, 비교, 핵심 요약 인포그래픽 카드 (전체의 약 30%)
 3. **자막 자율 위치 (`subtitle_layout`):**
    - `bottom`: 일반 와이드/풍경 컷 (하단 중앙)
    - `right`: 좌측에 인물·오브젝트가 있는 컷 (우측 중앙)
    - `left`: 우측에 인물·오브젝트가 있는 컷 (좌측 중앙)
    - `center_card`: 인포그래픽/숫자 강조 컷 (상단 타이틀 + 중앙 수치)
-4. **분량:** 5~6개 챕터, 총 20~24개 씬(Scene)으로 구성해 10~15분 몰입형 흐름이 나오도록 작성하세요.
+4. **분량:** 5개 챕터, 총 15~18개 씬(Scene)으로 알차고 몰입감 있게 구성하세요. 각 `narration`은 3~5문장으로 작성하세요.
 
 반드시 아래 JSON 구조로만 응답하세요:
 {{
@@ -63,13 +76,14 @@ def generate_full_script(api_key: str, topic: dict) -> dict:
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
                         temperature=0.7,
+                        max_output_tokens=8192,
                     ),
                 )
-                data = json.loads(response.text)
-                if isinstance(data, dict) and "scenes" in data:
+                data = _extract_json(response.text)
+                if isinstance(data, dict) and "scenes" in data and len(data["scenes"]) > 0:
                     return data
             except Exception as e:
-                last_error = e
-                time.sleep(2)
+                last_error = f"{model_name}: {type(e).__name__} - {str(e)}"
+                time.sleep(3)
 
-    raise RuntimeError(f"대본 생성 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요. (원인: {last_error})")
+    raise RuntimeError(f"대본 생성 실패: {last_error}")
