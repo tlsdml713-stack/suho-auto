@@ -172,23 +172,29 @@ def create_thumbnail_draft(
         stroke_fill=(0, 0, 0),
     )
 
-    # 5. 메인 후킹 문구 (2줄 자동 줄바꿈 + 두꺼운 외곽선 + 그림자)
-    font_main = get_korean_font(124)
-    wrapped = textwrap.wrap(main_text, width=9)
-    y = 290
-    for line in wrapped[:2]:
-        # 진한 그림자
-        draw.text((83, y + 8), line, font=font_main, fill=(0, 0, 0))
-        # 본문 + 외곽선
+    # 5. 메인 후킹 문구 (문장 잘림 방지: 길이에 따라 폰트 크기 & 줄바꿈 자동 조절)
+    text_len = len(main_text.strip())
+    if text_len <= 12:
+        font_size, wrap_w, line_gap, start_y = 118, 9, 145, 290
+    elif text_len <= 20:
+        font_size, wrap_w, line_gap, start_y = 94, 11, 118, 275
+    else:
+        font_size, wrap_w, line_gap, start_y = 76, 13, 98, 260
+
+    font_main = get_korean_font(font_size)
+    wrapped = textwrap.wrap(main_text, width=wrap_w)
+    y = start_y
+    for line in wrapped[:3]:  # 최대 3줄까지 모두 출력 (잘림 방지)
+        draw.text((83, y + 7), line, font=font_main, fill=(0, 0, 0))
         draw.text(
             (75, y),
             line,
             font=font_main,
             fill=t["main"],
-            stroke_width=7,
+            stroke_width=6,
             stroke_fill=(0, 0, 0),
         )
-        y += 150
+        y += line_gap
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
