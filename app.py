@@ -11,8 +11,8 @@ from visual_gen import (
 from batch_gen import run_batch_generation
 from packager import build_asset_zip
 
-st.set_page_config(page_title="수호천사형 AI 롱폼 자동화", layout="wide")
-st.title("🎬 수호천사형 AI 롱폼 자동화 스튜디오")
+st.set_page_config(page_title="나만의 AI 롱폼 자동화", layout="wide")
+st.title("🎬 AI 롱폼 자동화 스튜디오")
 st.caption("어디서든 접속 가능한 나만의 경제 롱폼 제작 웹앱")
 
 gemini_key = st.secrets.get("GEMINI_API_KEY", "")
