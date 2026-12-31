@@ -70,11 +70,13 @@ if st.session_state.script_data:
     if not eleven_key:
         st.warning("설정의 Secrets에 `ELEVENLABS_API_KEY`가 등록되지 않았습니다.")
     else:
-        col_v1, col_v2 = st.columns([2, 1])
+        col_v1, col_v2, col_v3 = st.columns([2, 1, 1])
         with col_v1:
             voice_name = st.selectbox("성우 톤 선택", list(VOICE_PRESETS.keys()))
         with col_v2:
             stability = st.slider("감정·억양 폭 (낮을수록 풍부)", 0.25, 0.85, 0.45, 0.05)
+        with col_v3:
+            speed = st.slider("말하기 속도 (1.05~1.12 추천)", 0.85, 1.20, 1.08, 0.01)
 
         first_scene = data.get("scenes", [{}])[0]
         test_text = st.text_area(
@@ -89,6 +91,7 @@ if st.session_state.script_data:
                     text=test_text,
                     voice_id=VOICE_PRESETS[voice_name],
                     stability=stability,
+                    speed=speed,
                 )
 
         if st.session_state.sample_audio:
